@@ -169,13 +169,13 @@ function computeNetWorth(accounts, transactions, today = householdToday()) {
 }
 
 // Expenses in one month ('YYYY-MM'), totalled per person and per category.
-// Expenses charged to a shared (joint) account go to `shared`, not to whoever recorded them.
+// Expenses charged to a shared (joint) account, or tagged for both people, go to `shared`.
 function monthlySpending(transactions, month, today = householdToday(), sharedAccountIds = new Set()) {
   const todayStr = isoDate(today);
   const out = { total: 0, p1: { total: 0, categories: {} }, p2: { total: 0, categories: {} }, shared: { total: 0, categories: {} } };
   for (const t of transactions) {
     if (t.voided || t.date > todayStr || t.type !== 'expense' || t.category === 'Balance adjustment' || !String(t.date).startsWith(month)) continue;
-    const p = sharedAccountIds.has(t.from_account_id) ? out.shared : out[t.person];
+    const p = sharedAccountIds.has(t.from_account_id) || t.person === 'shared' ? out.shared : out[t.person];
     const amt = Number(t.amount);
     out.total += amt;
     if (!p) continue; // ponytail: rows without a person count only toward the total

@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { api, type Account, type ImportPreview, type ImportRow, type Person } from '@/lib/api';
 import { usePeople } from '@/lib/household';
-import { peso } from '@/lib/format';
+import { peso, personLabel } from '@/lib/format';
 import { parseCSV, statementTransaction, statementDate, stringifyCSV } from '@/lib/csv.mjs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import type { Transaction } from '@/lib/api';
 
 export function exportTransactions(rows: Transaction[], accounts: Account[], names: Record<Person, string>) {
   const columns = ['id', 'date', 'type', 'amount', 'description', 'category', 'from_account_id', 'to_account_id', 'person', 'from_account', 'to_account', 'person_name'];
-  const csv = stringifyCSV([columns, ...rows.map(t => [t.id, t.date, t.type, Number(t.amount), t.description, t.category || '', t.from_account_id || '', t.to_account_id || '', t.person || '', accounts.find(a => a.id === t.from_account_id)?.name || '', accounts.find(a => a.id === t.to_account_id)?.name || '', t.person ? names[t.person] : ''])]);
+  const csv = stringifyCSV([columns, ...rows.map(t => [t.id, t.date, t.type, Number(t.amount), t.description, t.category || '', t.from_account_id || '', t.to_account_id || '', t.person || '', accounts.find(a => a.id === t.from_account_id)?.name || '', accounts.find(a => a.id === t.to_account_id)?.name || '', personLabel(t.person, names)])]);
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = 'tally-transactions.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -43,8 +43,8 @@ export default function DataImport({ accounts, defaultPerson, onClose, onSaved }
       try {
         const value = (field: string) => mapping[field] >= 0 ? row[mapping[field]]?.trim() || '' : '';
         const { type, amount } = statementTransaction(value('amount'), value('debit'), value('credit'), value('type').toLowerCase(), kind);
-        const who = value('person'); const resolvedPerson = (['p1', 'p2'] as const).find(p => p === who || names[p].toLowerCase() === who.toLowerCase());
-        if (who && !resolvedPerson) throw new Error('Person does not match either household name');
+        const who = value('person'); const resolvedPerson = /^(shared|both)$/i.test(who) ? 'shared' as const : (['p1', 'p2'] as const).find(p => p === who || names[p].toLowerCase() === who.toLowerCase());
+        if (who && !resolvedPerson) throw new Error('Person must be a household name or Both');
         const from = value('from'), to = value('to');
         const tx: ImportRow = { type, amount, date: statementDate(value('date'), format), description: value('description'), person: resolvedPerson || person, category: value('category') || 'Other', id: value('id') || undefined };
         if (type !== 'income') tx.from_account_id = from ? matchAccount(from) || from : account;

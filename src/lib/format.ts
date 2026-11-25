@@ -10,9 +10,9 @@ export function peso(n: unknown) {
 // Default display names; saved household settings override them. IDs remain p1/p2.
 export const PEOPLE: Record<Person, string> = { p1: 'Person 1', p2: 'Person 2' };
 export const ownerLabel = (o: Owner, names: Record<Person, string> = PEOPLE) => (o === 'shared' ? 'Shared' : names[o] || 'Shared');
-// Joint activity: money out of or into a shared account. It counts as the household's, not the tagged person's.
-export const isJoint = (t: { type: string; from_account_id?: string; to_account_id?: string }, sharedIds: Set<string>) =>
-  (t.type === 'expense' && sharedIds.has(t.from_account_id || '')) || (t.type === 'income' && sharedIds.has(t.to_account_id || ''));
+// Joint activity: money out of or into a shared account, or anything tagged for both people. It counts as the household's, not the tagged person's.
+export const isJoint = (t: { type: string; person?: string; from_account_id?: string; to_account_id?: string }, sharedIds: Set<string>) =>
+  (t.type !== 'transfer' && t.person === 'shared') || (t.type === 'expense' && sharedIds.has(t.from_account_id || '')) || (t.type === 'income' && sharedIds.has(t.to_account_id || ''));
 // Accounts split by owner (Person 1, Person 2, Shared); empty groups are dropped.
 export const groupByOwner = <T extends { owner: Owner }>(list: T[], names: Record<Person, string> = PEOPLE): [label: string, items: T[]][] =>
   (['p1', 'p2', 'shared'] as Owner[]).map(o => [ownerLabel(o, names), list.filter(a => a.owner === o)] as [string, T[]]).filter(([, l]) => l.length);
@@ -49,3 +49,5 @@ export const styleOverrides = (styles: Record<string, CategoryStyle>) =>
   Object.fromEntries(Object.entries(styles).filter(([c, s]) => s.emoji !== CATEGORY_STYLES[c]?.emoji || s.color !== CATEGORY_STYLES[c]?.color));
 
 export const FREQUENCIES = { daily: 'Daily', weekly: 'Weekly', fortnightly: 'Every 2 weeks', monthly: 'Monthly', quarterly: 'Every 3 months', yearly: 'Yearly' } as const;
+// Who a transaction is for, for display; 'shared' means both people.
+export const personLabel = (p: string | undefined, names: Record<Person, string> = PEOPLE) => (p === 'shared' ? 'Both' : p ? names[p as Person] || '' : '');

@@ -2,7 +2,7 @@ import { usePeople, useCategoryStyle, CategoryLabel } from '@/lib/household';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, ListFilter, StickyNote } from 'lucide-react';
-import { peso, CATEGORIES, INCOME_CATEGORIES, localDate, isAdjustment } from '@/lib/format';
+import { peso, CATEGORIES, INCOME_CATEGORIES, localDate, isAdjustment, personLabel } from '@/lib/format';
 import { api, type Transaction, type Account, type Plan, type View } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,7 +19,7 @@ type LineProps = { accountName: AccountName; onVoid: (id: string) => void; onEdi
 function TxLine({ t, accountName, onVoid, onEdit, onCategory, hideDate }: { t: Transaction; hideDate?: boolean } & LineProps) {
   const PEOPLE = usePeople(); const style = useCategoryStyle()(t.category);
   const [open, setOpen] = useState(false);
-  const who = t.person && PEOPLE[t.person] ? PEOPLE[t.person] + ' · ' : '';
+  const who = personLabel(t.person, PEOPLE) ? personLabel(t.person, PEOPLE) + ' · ' : '';
   const [detail, sign, tone] =
     t.type === 'income' ? [t.category ? <><CategoryLabel name={t.category} /> · {accountName(t.to_account_id)}</> : accountName(t.to_account_id), '+', 'text-primary']
     : t.type === 'expense' ? [<><CategoryLabel name={t.category} /> · {accountName(t.from_account_id)}</>, Number(t.amount) < 0 ? '+' : '−', Number(t.amount) < 0 ? 'text-primary' : 'text-foreground']
@@ -108,7 +108,7 @@ export default function Transactions({ initialAccount, initialCategory, initialM
   for (const id of new Set(allTransactions.flatMap(t => [t.from_account_id, t.to_account_id]).filter(Boolean))) if (!accounts.some(a => a.id === id)) accountOptions.push([id!, 'Archived account · ' + id!.slice(0, 8)]);
   // Everything but the type filter, so both header totals stay visible while one of them is selected.
   const untyped = transactions.filter(t => {
-    const text = [t.description, t.category, t.date, t.amount, peso(t.amount), t.person ? names[t.person] : '', accountName(t.from_account_id), accountName(t.to_account_id)].join(' ').toLowerCase();
+    const text = [t.description, t.category, t.date, t.amount, peso(t.amount), personLabel(t.person, names), accountName(t.from_account_id), accountName(t.to_account_id)].join(' ').toLowerCase();
     return text.includes(query.trim().toLowerCase()) && (!month || t.date.startsWith(month)) && (account === 'all' || t.from_account_id === account || t.to_account_id === account) && (category === 'all' || (t.type !== 'transfer' && (t.category || 'Other') === category)) && (effectivePerson === 'all' || t.person === effectivePerson) && (timing === 'all' || (timing === 'month' ? t.date.slice(0, 7) <= localDate().slice(0, 7) : timing === 'scheduled' ? t.date > localDate() : t.date <= localDate()));
   });
   // Installment charges get their own block: linked to an installment plan, or imported with an "(n/m)" suffix.
@@ -161,7 +161,7 @@ export default function Transactions({ initialAccount, initialCategory, initialM
         <div id="tx-filters" className={cn('gap-4 sm:grid-cols-2 lg:grid-cols-4', filtersOpen ? 'grid' : 'hidden')}>
           <FilterSelect id="tx-account" label="Account" value={account} onChange={setAccount} options={[["all", "All accounts"], ...accountOptions]} />
           <FilterSelect id="tx-category" label="Category" value={category} onChange={setCategory} options={[["all", "All categories"], ...categories.map(c => [c, <CategoryLabel name={c} />] as [string, ReactNode])]} />
-          <FilterSelect id="tx-person" label="Person" value={effectivePerson} onChange={setPerson} disabled={view !== 'all'} options={[["all", "All people"], ...Object.entries(names)]} />
+          <FilterSelect id="tx-person" label="Person" value={effectivePerson} onChange={setPerson} disabled={view !== 'all'} options={[["all", "All people"], ...Object.entries(names), ["shared", "Both"]]} />
           <FilterSelect id="tx-type" label="Transaction type" value={type} onChange={setType} options={[["all", "All types"], ["income", "Income"], ["expense", "Expense"], ["transfer", "Transfer"]]} />
           <FilterSelect id="tx-timing" label="Timing" value={timing} onChange={setTiming} options={[["month", "Through this month"], ["all", "All dates"], ["posted", "Posted"], ["scheduled", "Scheduled"]]} />
           <Button variant="ghost" className="self-end" onClick={() => { setQuery(''); setAccount('all'); setCategory('all'); setPerson('all'); setType('all'); setTiming(month > thisMonth ? 'all' : 'posted'); }}>Reset filters</Button>

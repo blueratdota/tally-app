@@ -36,7 +36,7 @@ export interface Transaction {
   category?: string;
   from_account_id?: string;
   to_account_id?: string;
-  person?: Person;
+  person?: Owner; // 'shared' = both people (counts as Joint spending)
   plan_id?: string;
   plan_index?: number | string;
   note?: string;
@@ -77,7 +77,7 @@ const fn = (resource: string) => `/.netlify/functions/api?resource=${resource}`;
 
 export type AccountFields = Partial<Pick<Account, 'name' | 'owner' | 'balance' | 'cutoff_day' | 'due_day' | 'logo_url' | 'monthly_payment'>>;
 export type Frequency = 'daily' | 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly';
-export interface Plan { id: string; kind: 'installment' | 'recurring'; account_id: string; person: Person; amount: number; description: string; category: string; start_date: string; frequency: Frequency; end_date: string; count: number | ''; active: boolean; legacy_ids?: string; next_date?: string }
+export interface Plan { id: string; kind: 'installment' | 'recurring'; account_id: string; person: Owner; amount: number; description: string; category: string; start_date: string; frequency: Frequency; end_date: string; count: number | ''; active: boolean; legacy_ids?: string; next_date?: string }
 export interface Goal { id: string; account_id: string; name: string; target: number; saved: number; archived?: boolean }
 export type NewTransaction = Omit<Transaction, 'id'> & { installments?: number; recurring?: { frequency: Frequency; end_date?: string } };
 export type ImportRow = NewTransaction & { id?: string; include_duplicate?: boolean };

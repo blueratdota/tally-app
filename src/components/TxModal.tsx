@@ -1,6 +1,6 @@
 import { usePeople, CategoryLabel } from '@/lib/household';
 import { Fragment, useState, type FormEvent } from 'react';
-import { api, type Account, type NewTransaction, type Person, type TxType, type Transaction, type Frequency } from '@/lib/api';
+import { api, type Account, type NewTransaction, type Person, type Owner, type TxType, type Transaction, type Frequency } from '@/lib/api';
 import { CATEGORIES, INCOME_CATEGORIES, localDate, peso, FREQUENCIES, groupByOwner } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Toggle } from '@/components/ui/toggle';
 
 const LAST_PERSON = 'tally-person';
-const lastPerson = () => { try { return (localStorage.getItem(LAST_PERSON) || '') as Person | ''; } catch { return ''; } };
+const lastPerson = () => { try { return (localStorage.getItem(LAST_PERSON) || '') as Owner | ''; } catch { return ''; } };
 
 type Group = [label: string, accounts: Account[]];
 
@@ -50,7 +50,7 @@ export default function TxModal({ accounts, history, transaction, onClose, onSav
   const [endDate, setEndDate] = useState('');
   const [months, setMonths] = useState('12');
   const [date, setDate] = useState(transaction?.date || localDate());
-  const [person, setPerson] = useState<Person | ''>(transaction ? transaction.person || '' : lastPerson());
+  const [person, setPerson] = useState<Owner | ''>(transaction ? transaction.person || '' : lastPerson());
   const [amount, setAmount] = useState(String(transaction?.amount ?? ''));
   const [description, setDescription] = useState(transaction?.description || '');
   const [note, setNote] = useState(transaction?.note || '');
@@ -151,8 +151,8 @@ export default function TxModal({ accounts, history, transaction, onClose, onSav
           </Toggle>}
           <div className="grid gap-1.5">
             <Label id="tx-who">Who</Label>
-            <ToggleGroup type="single" variant="outline" aria-labelledby="tx-who" value={person} onValueChange={v => v && setPerson(v as Person)} className="grid grid-cols-2 rounded-2xl bg-muted p-1">
-              {(Object.entries(PEOPLE) as [Person, string][]).map(([id, name]) => (
+            <ToggleGroup type="single" variant="outline" aria-labelledby="tx-who" value={person} onValueChange={v => v && setPerson(v as Owner)} className="grid grid-cols-3 rounded-2xl bg-muted p-1">
+              {([...Object.entries(PEOPLE), ['shared', 'Both']] as [Owner, string][]).map(([id, name]) => (
                 <ToggleGroupItem key={id} value={id} className="rounded-xl border-0 shadow-none data-[state=on]:bg-foreground data-[state=on]:text-background"><span className="truncate">{name}</span></ToggleGroupItem>
               ))}
             </ToggleGroup>

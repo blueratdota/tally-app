@@ -129,6 +129,10 @@ assert.strictEqual(joint.p1.total, 50);
 assert.strictEqual(joint.shared.total, 300);
 assert.strictEqual(joint.shared.categories.Home, 300);
 assert.strictEqual(joint.total, 350);
+// Tagged "Both" (person 'shared') counts as joint even when paid from a personal account.
+const both = monthlySpending([{ type: 'expense', amount: 200, person: 'shared', date: '2026-11-07', from_account_id: 'mine', category: 'Bills' }], '2026-11', new Date(2026, 10, 15));
+assert.strictEqual(both.shared.total, 200);
+assert.strictEqual(both.p1.total + both.p2.total, 0);
 
 // An unpaid statement keeps its original due date across later cutoffs.
 {

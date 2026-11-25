@@ -253,7 +253,7 @@ function validateTransaction(body, accounts, original) {
     }
     if (original?.plan_id && amountCents < 1) throw userError('Scheduled charges must have a positive amount');
     if (typeof description !== 'string' || !description.trim()) throw userError('Description is required');
-    if (!PEOPLE.includes(body.person)) throw userError('Say who this transaction is for (p1 or p2)');
+    if (!OWNERS.includes(body.person)) throw userError('Say who this transaction is for (p1, p2, or shared for both)');
     if (body.category !== undefined && typeof body.category !== 'string') throw userError('Category must be text');
     if (body.note !== undefined && (typeof body.note !== 'string' || body.note.length > 1000)) throw userError('Notes must be text up to 1,000 characters');
     const validAccount = (field, types) => accounts.some(a => a.id === body[field] && types.includes(a.type) && (!a.archived || original?.[field] === a.id));
