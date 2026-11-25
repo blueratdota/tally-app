@@ -10,6 +10,12 @@ export function peso(n: unknown) {
 // Default display names; saved household settings override them. IDs remain p1/p2.
 export const PEOPLE: Record<Person, string> = { p1: 'Person 1', p2: 'Person 2' };
 export const ownerLabel = (o: Owner, names: Record<Person, string> = PEOPLE) => (o === 'shared' ? 'Shared' : names[o] || 'Shared');
+// Joint activity: money out of or into a shared account. It counts as the household's, not the tagged person's.
+export const isJoint = (t: { type: string; from_account_id?: string; to_account_id?: string }, sharedIds: Set<string>) =>
+  (t.type === 'expense' && sharedIds.has(t.from_account_id || '')) || (t.type === 'income' && sharedIds.has(t.to_account_id || ''));
+// Accounts split by owner (Person 1, Person 2, Shared); empty groups are dropped.
+export const groupByOwner = <T extends { owner: Owner }>(list: T[], names: Record<Person, string> = PEOPLE): [label: string, items: T[]][] =>
+  (['p1', 'p2', 'shared'] as Owner[]).map(o => [ownerLabel(o, names), list.filter(a => a.owner === o)] as [string, T[]]).filter(([, l]) => l.length);
 // Household day in Manila, matching server balances and recurring schedules.
 // Balance adjustments (e.g. an existing account's opening balance) move balances but aren't real income or spending.
 export const isAdjustment = (t: { category?: string }) => t.category === 'Balance adjustment';

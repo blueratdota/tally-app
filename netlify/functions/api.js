@@ -49,7 +49,8 @@ async function handleAccounts(event) {
     }
     const month = /^\d{4}-\d{2}$/.test(event.queryStringParameters?.month || '')
       ? event.queryStringParameters.month : todayISO().slice(0, 7);
-    const spending = monthlySpending(transactions, month);
+    const sharedIds = new Set(accounts.filter(a => a.owner === 'shared').map(a => a.id));
+    const spending = monthlySpending(transactions, month, undefined, sharedIds);
     return json(200, { success: true, accounts: enriched, netWorthByView, historyByView, spending, month });
   }
 

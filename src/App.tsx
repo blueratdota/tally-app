@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Toaster } from '@/components/ui/sonner';
-import { PEOPLE, CATEGORY_STYLES, localDate, isAdjustment } from '@/lib/format';
+import { PEOPLE, CATEGORY_STYLES, localDate, isAdjustment, isJoint } from '@/lib/format';
 import { PeopleContext, CategoryContext } from '@/lib/household';
 import SettingsModal from '@/components/SettingsModal';
 import CategoryStylesModal from '@/components/CategoryStylesModal';
@@ -106,7 +106,9 @@ export default function App() {
   const shownAccounts = view === 'all' ? accounts : accounts.filter(a => a.owner === view);
   const byType = (type: AccountType) => shownAccounts.filter(a => a.type === type);
   const netWorth = netWorthByView?.[view] || ZERO;
-  const shownTx = view === 'all' ? transactions : transactions.filter(t => t.person === view);
+  // A person's view is their personal activity only; joint-account activity shows in Combined.
+  const sharedIds = new Set(accounts.filter(a => a.owner === 'shared').map(a => a.id));
+  const shownTx = view === 'all' ? transactions : transactions.filter(t => t.person === view && !isJoint(t, sharedIds));
   const openAccountModal: OpenAccountModal = setAcctModal;
 
   const applySettings = (value: HouseholdSettings) => { setNames(value.names); setCategoryStyles({ ...CATEGORY_STYLES, ...value.categories }); };
@@ -156,7 +158,7 @@ export default function App() {
           </div>
         ) : <>
         <TabsContent value="dashboard"><Dashboard netWorth={netWorth} spending={spending} byType={byType} setPage={goTo} view={view} netWorthByView={netWorthByView} onCategory={openCategory} /></TabsContent>
-        <TabsContent value="insights"><Insights transactions={shownTx.filter(t => t.date <= localDate() && !isAdjustment(t))} history={historyByView?.[view] || []} view={view} onViewChange={setView} onCategory={openCategory} onMonth={openMonth} /></TabsContent>
+        <TabsContent value="insights"><Insights transactions={shownTx.filter(t => t.date <= localDate() && !isAdjustment(t))} sharedIds={sharedIds} history={historyByView?.[view] || []} view={view} onViewChange={setView} onCategory={openCategory} onMonth={openMonth} /></TabsContent>
         <TabsContent value="creditcards"><CreditCards byType={byType} openAccountModal={openAccountModal} onOpen={id => { setTxAccount(id); openPage('transactions'); }} /></TabsContent>
         <TabsContent value="loans"><Loans byType={byType} openAccountModal={openAccountModal} /></TabsContent>
         <TabsContent value="savings"><Savings byType={byType} openAccountModal={openAccountModal} goals={goals} reload={loadAll} /></TabsContent>

@@ -46,7 +46,7 @@ export interface NetWorth { savings: number; cardDebt: number; futureDebt: numbe
 export interface NetWorthPoint { month: string; netWorth: number }
 export interface HouseholdSettings { names: Record<Person, string>; categories: Record<string, { emoji: string; color: string }> }
 export interface PersonSpending { total: number; categories: Record<string, number> }
-export interface Spending { total: number; p1: PersonSpending; p2: PersonSpending }
+export interface Spending { total: number; p1: PersonSpending; p2: PersonSpending; shared: PersonSpending } // shared = expenses from joint accounts
 
 const KEY = 'tally-passcode';
 const store = {

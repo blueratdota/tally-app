@@ -100,6 +100,7 @@ export default function Dashboard({ netWorth, spending, byType, setPage, view, n
           <div className={cn('grid gap-3', view === 'all' ? 'sm:grid-cols-2' : 'grid-cols-1')}>
             {view !== 'p2' && <PersonSpending name={PEOPLE.p1} data={spending.p1} onCategory={onCategory} />}
             {view !== 'p1' && <PersonSpending name={PEOPLE.p2} data={spending.p2} onCategory={onCategory} />}
+            {view === 'all' && spending.shared?.total > 0 && <PersonSpending name="Joint" data={spending.shared} onCategory={onCategory} />}
           </div>
         </section>}
         <section className="min-w-0">

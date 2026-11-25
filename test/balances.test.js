@@ -120,6 +120,15 @@ assert.strictEqual(householdToday(new Date('2026-11-15T16:30:00Z')).toLocaleDate
 // Balance adjustments change balances but aren't spending.
 assert.strictEqual(monthlySpending([{ type: 'expense', amount: 100, person: 'p1', date: '2026-11-10', category: 'Balance adjustment' }], '2026-11', new Date(2026, 10, 15)).total, 0);
 assert.strictEqual(monthlySpending([{ type: 'expense', amount: 100, person: 'p1', date: '2026-11-20' }], '2026-11', new Date(2026, 10, 15)).total, 0);
+// Joint-account expenses go to `shared`, not to whoever recorded them; the household total is unchanged.
+const joint = monthlySpending([
+  { type: 'expense', amount: 300, person: 'p1', date: '2026-11-05', from_account_id: 'joint', category: 'Home' },
+  { type: 'expense', amount: 50, person: 'p1', date: '2026-11-06', from_account_id: 'mine', category: 'Dining' }
+], '2026-11', new Date(2026, 10, 15), new Set(['joint']));
+assert.strictEqual(joint.p1.total, 50);
+assert.strictEqual(joint.shared.total, 300);
+assert.strictEqual(joint.shared.categories.Home, 300);
+assert.strictEqual(joint.total, 350);
 
 // An unpaid statement keeps its original due date across later cutoffs.
 {

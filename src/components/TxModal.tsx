@@ -1,12 +1,12 @@
 import { usePeople, CategoryLabel } from '@/lib/household';
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { api, type Account, type NewTransaction, type Person, type TxType, type Transaction, type Frequency } from '@/lib/api';
-import { CATEGORIES, INCOME_CATEGORIES, localDate, peso, FREQUENCIES } from '@/lib/format';
+import { CATEGORIES, INCOME_CATEGORIES, localDate, peso, FREQUENCIES, groupByOwner } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Toggle } from '@/components/ui/toggle';
 
@@ -25,11 +25,14 @@ function AccountSelect({ id, label, value, onChange, groups }: { id: string; lab
         <SelectTrigger id={id}><SelectValue placeholder={nonEmpty.length ? 'Select account' : 'No accounts yet — add one first'} /></SelectTrigger>
         <SelectContent>
           {value && !nonEmpty.some(([, list]) => list.some(a => a.id === value)) && <SelectItem value={value}>Archived account (unchanged)</SelectItem>}
-          {nonEmpty.map(([g, list]) => (
-            <SelectGroup key={g}>
-              {groups.length > 1 && <SelectLabel>{g}</SelectLabel>}
-              {list.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
-            </SelectGroup>
+          {nonEmpty.map(([g, list], i) => (
+            <Fragment key={g}>
+              {i > 0 && <SelectSeparator className="my-2 h-0.5 bg-border" />}
+              <SelectGroup>
+                {nonEmpty.length > 1 && <SelectLabel>{g}</SelectLabel>}
+                {list.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+              </SelectGroup>
+            </Fragment>
           ))}
         </SelectContent>
       </Select>
@@ -75,6 +78,7 @@ export default function TxModal({ accounts, history, transaction, onClose, onSav
     if (c && type !== 'transfer') setCategory(c);
   };
   const savings = accounts.filter(a => a.type === 'savings');
+  const savingsGroups: Group[] = groupByOwner(savings, PEOPLE).map(([n, l]) => [`Savings · ${n}`, l]);
   const cards = accounts.filter(a => a.type === 'creditcard');
   const loans = accounts.filter(a => a.type === 'loan');
 
@@ -190,9 +194,9 @@ export default function TxModal({ accounts, history, transaction, onClose, onSav
             {completion && <p id="desc-hint" className="sr-only">Suggestion: {completion}. Press Tab to use it.</p>}
           </div>
 
-          {type === 'income' && <AccountSelect id="to" label="Deposit into" value={toAccount} onChange={setToAccount} groups={[['Savings', savings]]} />}
+          {type === 'income' && <AccountSelect id="to" label="Deposit into" value={toAccount} onChange={setToAccount} groups={[...savingsGroups]} />}
 
-          {type === 'expense' && <AccountSelect id="from" label="Charge to" value={fromAccount} onChange={setFromAccount} groups={isInstallment ? [['Credit card', cards]] : [['Savings', savings], ['Credit card', cards]]} />}
+          {type === 'expense' && <AccountSelect id="from" label="Charge to" value={fromAccount} onChange={setFromAccount} groups={isInstallment ? [['Credit card', cards]] : [...savingsGroups, ['Credit card', cards]]} />}
 
           {type !== 'transfer' && (
             <div className="grid gap-1.5">
@@ -206,8 +210,8 @@ export default function TxModal({ accounts, history, transaction, onClose, onSav
 
           {type === 'transfer' && (
             <>
-              <AccountSelect id="from" label="From" value={fromAccount} onChange={v => { setFromAccount(v); if (cards.some(a => a.id === v) && !loans.some(a => a.id === toAccount)) setToAccount(''); }} groups={[['Savings', savings], ['Credit card (loan payments only)', cards]]} />
-              <AccountSelect id="to" label="To" value={toAccount} onChange={setToAccount} groups={cards.some(a => a.id === fromAccount) ? [['Loan', loans]] : [['Savings', savings], ['Credit card', cards], ['Loan', loans]]} />
+              <AccountSelect id="from" label="From" value={fromAccount} onChange={v => { setFromAccount(v); if (cards.some(a => a.id === v) && !loans.some(a => a.id === toAccount)) setToAccount(''); }} groups={[...savingsGroups, ['Credit card (loan payments only)', cards]]} />
+              <AccountSelect id="to" label="To" value={toAccount} onChange={setToAccount} groups={cards.some(a => a.id === fromAccount) ? [['Loan', loans]] : [...savingsGroups, ['Credit card', cards], ['Loan', loans]]} />
             </>
           )}
 

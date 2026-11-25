@@ -1,7 +1,7 @@
 import { usePeople, useCategoryStyle, CategoryLabel } from '@/lib/household';
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { peso, localDate } from '@/lib/format';
+import { peso, localDate, isJoint } from '@/lib/format';
 import type { NetWorthPoint, Person, Transaction, View } from '@/lib/api';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -208,7 +208,7 @@ function PeriodTable({ rows, period, onMonth }: { rows: PeriodRow[]; period: Per
   );
 }
 
-function CategoryTable({ transactions, current, period, view, onCategory }: { transactions: Transaction[]; current: string; period: Period; view: View; onCategory: (c: string) => void }) {
+function CategoryTable({ transactions, sharedIds, current, period, view, onCategory }: { transactions: Transaction[]; sharedIds: Set<string>; current: string; period: Period; view: View; onCategory: (c: string) => void }) {
   const PEOPLE = usePeople(); const style = useCategoryStyle();
   const prev = [1, 2, 3].map(n => shift(current, period, -n));
   const now: Record<string, number> = {}, avg: Record<string, number> = {};
@@ -218,7 +218,7 @@ function CategoryTable({ transactions, current, period, view, onCategory }: { tr
     const m = keyOf(t.date, period), c = t.category || 'Other', a = Number(t.amount);
     if (m === current) {
       now[c] = (now[c] || 0) + a;
-      if (t.person) (byPerson[c] ||= {})[t.person] = (byPerson[c][t.person] || 0) + a;
+      if (t.person && !isJoint(t, sharedIds)) (byPerson[c] ||= {})[t.person] = (byPerson[c][t.person] || 0) + a;
     } else if (prev.includes(m)) avg[c] = (avg[c] || 0) + a / 3;
   }
   const cats = Object.keys({ ...now, ...avg }).sort((a, b) => (now[b] || 0) - (now[a] || 0) || (avg[b] || 0) - (avg[a] || 0));
@@ -262,7 +262,7 @@ function CategoryTable({ transactions, current, period, view, onCategory }: { tr
   );
 }
 
-export default function Insights({ transactions, history, view, onViewChange, onCategory, onMonth }: { transactions: Transaction[]; history: NetWorthPoint[]; view: View; onViewChange: (view: View) => void; onCategory: (c: string) => void; onMonth: (m: string) => void }) {
+export default function Insights({ transactions, sharedIds, history, view, onViewChange, onCategory, onMonth }: { transactions: Transaction[]; sharedIds: Set<string>; history: NetWorthPoint[]; view: View; onViewChange: (view: View) => void; onCategory: (c: string) => void; onMonth: (m: string) => void }) {
   const PEOPLE = usePeople();
   const [period, setPeriod] = useState<Period>('month');
   const { count, now } = PERIODS[period];
@@ -290,16 +290,16 @@ export default function Insights({ transactions, history, view, onViewChange, on
           <h3 className="min-w-0 max-w-full break-words text-lg font-bold tracking-tight">{now}{view === 'all' ? ', by person' : ` · ${PEOPLE[view]}`}</h3>
           {view !== 'all' && <Button variant="ghost" size="sm" onClick={() => onViewChange('all')}>Compare both people</Button>}
         </div>
-        <p className="text-xs text-muted-foreground">Based on the person tagged on each transaction, including joint-account activity. Transfers are excluded.</p>
+        <p className="text-xs text-muted-foreground">Based on the person tagged on each transaction. Money in or out of a joint account counts as Joint, not as either person's. Transfers are excluded.</p>
         <div className={cn('grid gap-4', view === 'all' && 'sm:grid-cols-2')}>
-          {(Object.entries(PEOPLE) as [Person, string][]).filter(([id]) => view === 'all' || id === view).map(([id, name]) => {
-            const personal = transactions.filter(t => t.person === id && keyOf(t.date, period) === current);
+          {([...(Object.entries(PEOPLE) as [Person, string][]).filter(([id]) => view === 'all' || id === view), ...(view === 'all' && transactions.some(t => isJoint(t, sharedIds) && keyOf(t.date, period) === current) ? [['joint', 'Joint']] : [])] as [Person | 'joint', string][]).map(([id, name]) => {
+            const personal = transactions.filter(t => keyOf(t.date, period) === current && (id === 'joint' ? isJoint(t, sharedIds) : t.person === id && !isJoint(t, sharedIds)));
             const income = personal.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
             const spent = personal.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
             return <Card key={id} role="region" aria-label={`${name}, ${now.toLowerCase()}`} className="p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2 mb-4">
                 <h4 className="min-w-0 flex-1 break-words text-sm font-bold">{name}</h4>
-                {view === 'all' && <Button variant="ghost" size="sm" className="text-primary" aria-label={`View insights for ${name}`} onClick={() => onViewChange(id)}>Details<ArrowUpRight aria-hidden="true" /></Button>}
+                {view === 'all' && id !== 'joint' && <Button variant="ghost" size="sm" className="text-primary" aria-label={`View insights for ${name}`} onClick={() => onViewChange(id)}>Details<ArrowUpRight aria-hidden="true" /></Button>}
               </div>
               <dl className="space-y-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted-foreground">Income</dt><dd className="font-semibold break-all">{peso(income)}</dd></div>
@@ -322,7 +322,7 @@ export default function Insights({ transactions, history, view, onViewChange, on
       </section>
       <section>
         <h2 className="font-display text-lg font-semibold mb-2">Spending by category</h2>
-        <CategoryTable transactions={transactions} current={current} period={period} view={view} onCategory={onCategory} />
+        <CategoryTable transactions={transactions} sharedIds={sharedIds} current={current} period={period} view={view} onCategory={onCategory} />
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { usePeople, CategoryLabel } from '@/lib/household';
-import { peso, ownerLabel, CATEGORIES } from '@/lib/format';
+import { peso, ownerLabel, groupByOwner, CATEGORIES } from '@/lib/format';
 import { api, type AccountType, type Account, type Goal, type Person } from '@/lib/api';
 import type { OpenAccountModal } from '@/App';
 import { PageHead, Rows, Row } from './rows';
@@ -64,12 +64,21 @@ export default function Savings({ byType, openAccountModal, goals, reload }: { b
   const visibleGoals = goals.filter(g => accounts.some(a => a.id === g.account_id));
   return <div className="space-y-6">
     <PageHead title="Savings" action="Add savings account" onAction={() => openAccountModal({ type: 'savings', account: null })} />
-    <Rows empty="No savings accounts yet. Add one to start tracking what you have.">
-      {accounts.map(a => {
+    {(() => {
+      const card = (a: Account) => {
         const reserved = visibleGoals.filter(g => g.account_id === a.id).reduce((n, g) => n + Math.round(Number(g.saved) * 100), 0) / 100;
         return <Row key={a.id} title={a.name} amount={peso(a.balance)} amountTone="text-primary" onEdit={() => openAccountModal({ type: 'savings', account: a })} sub={<div className="space-y-2"><p>{ownerLabel(a.owner, names)}</p>{reserved > 0 && <><p>Reserved for goals: {peso(reserved)}</p><p>Available: {peso(Math.max(0, Number(a.balance) - reserved))}</p>{reserved > Number(a.balance) && <p className="text-destructive">Goals exceed this balance by {peso(reserved - Number(a.balance))}. Adjust your reservations.</p>}</>}<Button variant="outline" size="sm" onClick={() => setAdjust(a)}>Adjust balance</Button></div>} />;
-      })}
-    </Rows>
+      };
+      const groups = groupByOwner(accounts, names);
+      if (!groups.length) return <Rows empty="No savings accounts yet. Add one to start tracking what you have." >{[]}</Rows>;
+      // One section per owner, with a border between them.
+      return groups.map(([label, list], i) => (
+        <section key={label} className={i ? 'border-t-2 pt-6' : ''}>
+          {groups.length > 1 && <h3 className="text-sm font-semibold text-muted-foreground mb-3">{label}</h3>}
+          <Rows empty="">{list.map(card)}</Rows>
+        </section>
+      ));
+    })()}
     <section className="space-y-4"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Savings goals</h2><Button variant="outline" disabled={!accounts.length} onClick={() => setEditing('new')}>Add goal</Button></div>
       {!visibleGoals.length && <p className="text-sm text-muted-foreground">Set aside part of an account for a goal without counting it twice.</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleGoals.map(g => <Card key={g.id} className="p-5 space-y-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold break-words">{g.name}</h3><p className="text-xs text-muted-foreground mt-1">{accounts.find(a => a.id === g.account_id)?.name}</p></div><Button variant="ghost" size="sm" aria-label={`Edit goal ${g.name}`} onClick={() => setEditing(g)}>Edit</Button></div><p className="text-sm break-words">{peso(g.saved)} <span className="text-muted-foreground">of {peso(g.target)}</span></p><progress className="h-2 w-full accent-primary" value={g.saved} max={g.target} aria-label={`${g.name} progress`} /><p className="text-xs text-muted-foreground">{peso(Math.max(0, g.target - g.saved))} left to reserve</p></Card>)}</div>
