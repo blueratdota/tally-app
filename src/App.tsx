@@ -23,7 +23,7 @@ import AccountModal from '@/components/AccountModal';
 
 export type Page = 'dashboard' | 'insights' | 'creditcards' | 'loans' | 'savings' | 'transactions';
 const PAGES: [Page, string][] = [
-  ['dashboard', 'Overview'], ['insights', 'Insights'], ['creditcards', 'Credit cards'], ['loans', 'Loans'], ['savings', 'Savings'], ['transactions', 'Transactions']
+  ['dashboard', 'Overview'], ['transactions', 'Transactions'], ['savings', 'Savings'], ['creditcards', 'Credit cards'], ['loans', 'Loans'], ['insights', 'Insights']
 ];
 const PAGE_ICONS = { dashboard: LayoutDashboard, insights: ChartSpline, creditcards: CreditCard, loans: Landmark, savings: Wallet, transactions: ArrowLeftRight };
 const ZERO: NetWorth = { savings: 0, cardDebt: 0, futureDebt: 0, loanDebt: 0, netWorth: 0 };
@@ -116,7 +116,7 @@ export default function App() {
   }
 
   return (
-    <PeopleContext.Provider value={names}><CategoryContext.Provider value={categoryStyles}><div className="app-shell max-w-[1200px] mx-auto">
+    <PeopleContext.Provider value={names}><CategoryContext.Provider value={categoryStyles}><div className="app-shell household-workspace">
       <header className="flex flex-wrap items-center justify-between gap-4 mb-6 sm:mb-8">
         <div className="flex w-full items-center justify-between gap-3 sm:w-auto"><div className="flex items-center gap-3">
           <span className="brand-mark"><ChartNoAxesColumnIncreasing className="size-5" aria-hidden="true" /></span>
@@ -139,7 +139,12 @@ export default function App() {
       </header>
 
       <Tabs value={page} onValueChange={v => goTo(v as Page)}>
-        <TabsList aria-label="Main navigation" className="app-nav grid h-auto w-full grid-cols-6 gap-0.5 rounded-none sm:mb-8 sm:gap-2 sm:border-b sm:pb-4">
+        <div className="workspace-navigation">
+          <button className="workspace-logo" onClick={() => goTo('dashboard')} aria-label="Tally overview">
+            <span className="brand-mark"><ChartNoAxesColumnIncreasing className="size-5" aria-hidden="true" /></span>
+            <span>tally<span className="text-primary">.</span></span>
+          </button>
+          <TabsList aria-label="Main navigation" className="app-nav grid h-auto w-full grid-cols-6 gap-0.5 rounded-none sm:gap-2">
           {PAGES.map(([id, label]) => {
             const Icon = PAGE_ICONS[id];
             return <TabsTrigger key={id} value={id} aria-label={label} className="min-h-12 min-w-0 flex-col gap-1 rounded-xl px-0.5 py-2 text-[10px] data-[state=active]:bg-accent data-[state=active]:text-primary data-[state=active]:shadow-none sm:flex-row sm:gap-2 sm:px-2 sm:text-xs lg:text-sm">
@@ -147,7 +152,8 @@ export default function App() {
               <span>{id === 'creditcards' ? <><span className="sm:hidden">Cards</span><span className="hidden sm:inline">{label}</span></> : id === 'transactions' ? <><span className="sm:hidden">Activity</span><span className="hidden sm:inline">{label}</span></> : label}</span>
             </TabsTrigger>;
           })}
-        </TabsList>
+          </TabsList>
+        </div>
         {!netWorthByView ? (
           <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading">
             <div className="h-28 bg-muted rounded" />
@@ -155,7 +161,7 @@ export default function App() {
             <div className="h-48 bg-muted rounded" />
           </div>
         ) : <>
-        <TabsContent value="dashboard"><Dashboard netWorth={netWorth} spending={spending} byType={byType} setPage={goTo} view={view} netWorthByView={netWorthByView} onCategory={openCategory} /></TabsContent>
+        <TabsContent value="dashboard"><Dashboard netWorth={netWorth} spending={spending} byType={byType} setPage={goTo} view={view} netWorthByView={netWorthByView} onCategory={openCategory} transactions={shownTx} accountName={accountName} /></TabsContent>
         <TabsContent value="insights"><Insights transactions={shownTx.filter(t => t.date <= localDate() && !isAdjustment(t))} history={historyByView?.[view] || []} view={view} onViewChange={setView} onCategory={openCategory} onMonth={openMonth} /></TabsContent>
         <TabsContent value="creditcards"><CreditCards byType={byType} openAccountModal={openAccountModal} onOpen={id => { setTxAccount(id); openPage('transactions'); }} /></TabsContent>
         <TabsContent value="loans"><Loans byType={byType} openAccountModal={openAccountModal} /></TabsContent>

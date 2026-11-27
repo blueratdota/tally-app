@@ -1,6 +1,7 @@
 import { usePeople, useCategoryStyle, CategoryLabel } from '@/lib/household';
-import { peso, localDate } from '@/lib/format';
-import type { Account, AccountType, NetWorth, PersonSpending as PS, Spending, View } from '@/lib/api';
+import { useState } from 'react';
+import { peso, localDate, isAdjustment } from '@/lib/format';
+import type { Account, AccountType, NetWorth, PersonSpending as PS, Spending, View, Transaction } from '@/lib/api';
 import type { Page } from '@/App';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -35,10 +36,26 @@ interface Props {
   view: View;
   netWorthByView: Record<View, NetWorth> | null;
   onCategory: (c: string) => void;
+  transactions: Transaction[];
+  accountName: (id?: string) => string;
 }
 
-export default function Dashboard({ netWorth, spending, byType, setPage, view, netWorthByView, onCategory }: Props) {
+export default function Dashboard({ netWorth, spending, byType, setPage, view, netWorthByView, onCategory, transactions, accountName }: Props) {
   const PEOPLE = usePeople();
+  const today = localDate();
+  const currentMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+  const entries = transactions.filter(tx => tx.date <= today && !isAdjustment(tx));
+  const months = [...new Set([currentMonth, ...entries.map(tx => tx.date.slice(0, 7))])].sort().reverse();
+  const selectedMonth = months.includes(month) ? month : currentMonth;
+  const weeks = Array.from({ length: 5 }, () => ({ income: 0, expense: 0 }));
+  for (const tx of entries) {
+    if (!tx.date.startsWith(selectedMonth) || tx.type === 'transfer') continue;
+    const week = Math.min(4, Math.floor((Number(tx.date.slice(8)) - 1) / 7));
+    weeks[week][tx.type] += Number(tx.amount);
+  }
+  const totals = weeks.reduce((sum, week) => ({ income: sum.income + week.income, expense: sum.expense + week.expense }), { income: 0, expense: 0 });
+  const scale = Math.max(1, ...weeks.flatMap(week => [week.income, week.expense]));
   const cards = byType('creditcard')
     .filter(a => (a.current ?? 0) > 0 && a.daysUntilDue != null)
     .map(a => ({ ...a, days: a.daysUntilDue! }))
@@ -48,10 +65,11 @@ export default function Dashboard({ netWorth, spending, byType, setPage, view, n
   return (
     <div className="space-y-7 sm:space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs text-muted-foreground mb-1.5">THE BIG PICTURE</p><h1 className="text-3xl font-bold tracking-tight">Overview</h1></div>
+        <div><h1 className="text-3xl font-bold tracking-tight">Overview</h1></div>
         <span className="text-xs text-muted-foreground flex items-center gap-2"><CalendarDays className="size-4" aria-hidden="true" />{new Date(localDate() + 'T12:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</span>
       </div>
 
+      <div className="overview-top">
       <section className="balance-hero relative isolate overflow-hidden rounded-3xl p-6 text-white sm:p-8" aria-label="Net worth summary">
         <div className="relative z-10">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -73,6 +91,28 @@ export default function Dashboard({ netWorth, spending, byType, setPage, view, n
           </div>
         </div>
       </section>
+      <Card className="p-5 sm:p-6" role="region" aria-labelledby="cash-flow-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="cash-flow-title" className="font-semibold">Cash flow</h2>
+          <select className="rounded-md border bg-card px-2 py-1 text-xs" aria-label="Cash flow month" value={selectedMonth} onChange={event => setMonth(event.target.value)}>
+            {months.map(value => <option key={value} value={value}>{new Date(value + '-01T12:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>)}
+          </select>
+        </div>
+        <div className="my-5 flex flex-wrap gap-x-7 gap-y-3">
+          <div><span className="text-xs text-muted-foreground">Income</span><p className="text-lg font-semibold">{peso(totals.income)}</p></div>
+          <div><span className="text-xs text-muted-foreground">Expenses</span><p className="text-lg font-semibold">{peso(totals.expense)}</p></div>
+        </div>
+        <div className="cash-flow-chart" role="img" aria-label={weeks.map((week, index) => `Week ${index + 1}: income ${peso(week.income)}, expenses ${peso(week.expense)}`).join('. ')}>
+          {weeks.map((week, index) => <div key={index} className="cash-flow-column">
+            <div className="cash-flow-bars">
+              <span style={{ height: `${week.income / scale * 100}%` }} title={`Income: ${peso(week.income)}`} />
+              <span style={{ height: `${week.expense / scale * 100}%` }} title={`Expenses: ${peso(week.expense)}`} />
+            </div>
+            <span className="text-[10px] text-muted-foreground">{['01–07', '08–14', '15–21', '22–28', '29–31'][index]}</span>
+          </div>)}
+        </div>
+      </Card>
+      </div>
       {empty && <p className="text-sm text-muted-foreground">Start with a savings account to bring your overview to life. <button className="font-semibold text-primary underline underline-offset-4" onClick={() => setPage('savings')}>Add an account</button></p>}
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4" aria-label="Balances">
@@ -92,6 +132,14 @@ export default function Dashboard({ netWorth, spending, byType, setPage, view, n
       {netWorth.futureDebt > 0 && <p className="text-xs text-muted-foreground rounded-xl border border-dashed px-4 py-3">Upcoming installments: <span className="font-semibold text-foreground">{peso(netWorth.futureDebt)}</span> · Total card debt including these: {peso(netWorth.cardDebt + netWorth.futureDebt)}</p>}
 
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-7">
+        <Card className="p-5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">Recent transactions</h2><Button variant="ghost" size="sm" onClick={() => setPage('transactions')}>View all<ArrowUpRight aria-hidden="true" /></Button></div>
+          {entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(tx => <li key={tx.id} className="flex items-start justify-between gap-3 py-3">
+            <div className="min-w-0"><p className="break-words text-sm font-medium">{tx.description}</p><p className="mt-1 text-xs text-muted-foreground">{tx.type === 'transfer' ? `${accountName(tx.from_account_id)} → ${accountName(tx.to_account_id)}` : accountName(tx.from_account_id || tx.to_account_id)}</p></div>
+            <span className={cn('shrink-0 text-xs font-semibold', tx.type === 'income' && 'text-primary', tx.type === 'expense' && 'text-destructive')}>{tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : ''}{peso(tx.amount)}</span>
+          </li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">No transactions yet.</p>}
+        </Card>
         {spending && <section className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div><h2 className="text-lg font-bold tracking-tight">This month's spending</h2>{view === 'all' && <p className="text-xs text-muted-foreground mt-1">{peso(spending.total)} together</p>}</div>
@@ -102,6 +150,7 @@ export default function Dashboard({ netWorth, spending, byType, setPage, view, n
             {view !== 'p1' && <PersonSpending name={PEOPLE.p2} data={spending.p2} onCategory={onCategory} />}
           </div>
         </section>}
+        </div>
         <section className="min-w-0">
           <div className="flex items-center justify-between gap-2 mb-4"><h2 className="text-lg font-bold tracking-tight">Coming due</h2><Button variant="ghost" size="sm" className="text-primary" onClick={() => setPage('creditcards')}>View cards<ArrowUpRight aria-hidden="true" /></Button></div>
           <Card>
