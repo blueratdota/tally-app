@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { ChartNoAxesColumnIncreasing, LayoutDashboard, ChartSpline, CreditCard, Landmark, Wallet, ArrowLeftRight, Plus, Settings, CalendarClock } from 'lucide-react';
-import { api, setPasscode, hasPasscode, ApiError, type Account, type AccountType, type NetWorth, type NetWorthPoint, type Spending, type Transaction, type View, type Person, type Plan, type Goal, type HouseholdSettings } from '@/lib/api';
+import { api, setPasscode, hasPasscode, ApiError, type Account, type AccountType, type NetWorth, type NetWorthHistory, type Spending, type Transaction, type View, type Person, type Plan, type Goal, type HouseholdSettings } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -40,20 +40,21 @@ export default function App() {
   const [schedulesOpen, setSchedulesOpen] = useState(false);
   const VIEWS: [View, string][] = [['all', 'Combined'], ...Object.entries(names) as [Person, string][]];
   const [page, setPage] = useState<Page>('dashboard');
-  // Account the Transactions page opens filtered to (set by clicking a card); cleared on normal tab changes.
+  // Account the Transactions page opens filtered to (set by clicking a credit card or savings account); cleared on normal tab changes.
   const [txAccount, setTxAccount] = useState('');
   const [txCategory, setTxCategory] = useState('');
   const [txMonth, setTxMonth] = useState('');
   // Every page change opens at the top instead of keeping the last page's scroll position.
   const openPage = (p: Page) => { setPage(p); window.scrollTo(0, 0); };
   const goTo = (p: Page) => { setTxAccount(''); setTxCategory(''); setTxMonth(''); openPage(p); };
+  const openAccount = (id: string) => { goTo('transactions'); setTxAccount(id); };
   const openCategory = (c: string) => { goTo('transactions'); setTxCategory(c); };
   const openMonth = (m: string) => { goTo('transactions'); setTxMonth(m); };
   const [view, setView] = useState<View>('all');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [netWorthByView, setNetWorthByView] = useState<Record<View, NetWorth> | null>(null);
-  const [historyByView, setHistoryByView] = useState<Record<View, NetWorthPoint[]> | null>(null);
+  const [historyByView, setHistoryByView] = useState<Record<View, NetWorthHistory> | null>(null);
   const [spending, setSpending] = useState<Spending | null>(null);
   const [locked, setLocked] = useState(!hasPasscode());
   const [unlockError, setUnlockError] = useState('');
@@ -158,10 +159,10 @@ export default function App() {
           </div>
         ) : <>
         <TabsContent value="dashboard"><Dashboard netWorth={netWorth} spending={spending} byType={byType} setPage={goTo} view={view} netWorthByView={netWorthByView} onCategory={openCategory} /></TabsContent>
-        <TabsContent value="insights"><Insights transactions={shownTx.filter(t => t.date <= localDate() && !isAdjustment(t))} sharedIds={sharedIds} history={historyByView?.[view] || []} view={view} onViewChange={setView} onCategory={openCategory} onMonth={openMonth} /></TabsContent>
-        <TabsContent value="creditcards"><CreditCards byType={byType} openAccountModal={openAccountModal} onOpen={id => { setTxAccount(id); openPage('transactions'); }} /></TabsContent>
+        <TabsContent value="insights"><Insights transactions={shownTx.filter(t => t.date <= localDate() && !isAdjustment(t))} sharedIds={sharedIds} history={historyByView?.[view] || { day: [], week: [], month: [], year: [] }} view={view} onViewChange={setView} onCategory={openCategory} onMonth={openMonth} /></TabsContent>
+        <TabsContent value="creditcards"><CreditCards byType={byType} openAccountModal={openAccountModal} onOpen={openAccount} /></TabsContent>
         <TabsContent value="loans"><Loans byType={byType} openAccountModal={openAccountModal} /></TabsContent>
-        <TabsContent value="savings"><Savings byType={byType} openAccountModal={openAccountModal} goals={goals} reload={loadAll} /></TabsContent>
+        <TabsContent value="savings"><Savings byType={byType} openAccountModal={openAccountModal} goals={goals} reload={loadAll} onOpen={openAccount} /></TabsContent>
         <TabsContent value="transactions"><Transactions key={[txAccount, txCategory, txMonth].join('|')} initialAccount={txAccount || undefined} initialCategory={txCategory || undefined} initialMonth={txMonth || undefined} transactions={shownTx} allTransactions={transactions} accounts={accounts} plans={plans} view={view} accountName={accountName} reload={loadAll} onEdit={setTxModal} /></TabsContent>
         </>}
       </Tabs>

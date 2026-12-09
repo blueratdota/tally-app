@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const sheetsDb = require('./lib/sheets');
 const { installmentSchedule } = require('./lib/installments');
 const { FREQUENCIES, occurrence, dueCharges, transactionKey, nextChargeDate } = require('./lib/plans');
-const { computeSavingsBalance, computeCreditCard, computeLoanDue, computeNetWorth, monthlySpending, netWorthHistory, round2, householdToday } = require('./lib/balances');
+const { computeSavingsBalance, computeCreditCard, computeLoanDue, computeNetWorth, monthlySpending, netWorthHistory, netWorthSeries, round2, householdToday } = require('./lib/balances');
 const { passcodeOk, denied } = require('./lib/passcode');
 
 const VALID_TYPES = ['savings', 'creditcard', 'loan'];
@@ -40,12 +40,18 @@ async function handleAccounts(event) {
     });
     // Every view at once (combined, or strictly personal accounts), so the
     // client can switch person without another round trip to Sheets.
+    const allHistories = accts => ({
+      day: netWorthSeries(accts, transactions, 'day'),
+      week: netWorthSeries(accts, transactions, 'week'),
+      month: netWorthSeries(accts, transactions, 'month'),
+      year: netWorthSeries(accts, transactions, 'year')
+    });
     const netWorthByView = { all: computeNetWorth(live, transactions) };
-    const historyByView = { all: netWorthHistory(live, transactions) };
+    const historyByView = { all: allHistories(live) };
     for (const p of PEOPLE) {
       const mine = live.filter(a => a.owner === p);
       netWorthByView[p] = computeNetWorth(mine, transactions);
-      historyByView[p] = netWorthHistory(mine, transactions);
+      historyByView[p] = allHistories(mine);
     }
     const month = /^\d{4}-\d{2}$/.test(event.queryStringParameters?.month || '')
       ? event.queryStringParameters.month : todayISO().slice(0, 7);

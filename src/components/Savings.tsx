@@ -58,7 +58,7 @@ function GoalModal({ goal, accounts, onClose, onSaved }: { goal: Goal | null; ac
   </DialogContent></Dialog>;
 }
 
-export default function Savings({ byType, openAccountModal, goals, reload }: { byType: (t: AccountType) => Account[]; openAccountModal: OpenAccountModal; goals: Goal[]; reload: () => Promise<void> }) {
+export default function Savings({ byType, openAccountModal, goals, reload, onOpen }: { byType: (t: AccountType) => Account[]; openAccountModal: OpenAccountModal; goals: Goal[]; reload: () => Promise<void>; onOpen: (id: string) => void }) {
   const names = usePeople(); const accounts = byType('savings');
   const [adjust, setAdjust] = useState<Account | null>(null); const [editing, setEditing] = useState<Goal | 'new' | null>(null);
   const visibleGoals = goals.filter(g => accounts.some(a => a.id === g.account_id));
@@ -67,7 +67,7 @@ export default function Savings({ byType, openAccountModal, goals, reload }: { b
     {(() => {
       const card = (a: Account) => {
         const reserved = visibleGoals.filter(g => g.account_id === a.id).reduce((n, g) => n + Math.round(Number(g.saved) * 100), 0) / 100;
-        return <Row key={a.id} title={a.name} amount={peso(a.balance)} amountTone="text-primary" onEdit={() => openAccountModal({ type: 'savings', account: a })} sub={<div className="space-y-2"><p>{ownerLabel(a.owner, names)}</p>{reserved > 0 && <><p>Reserved for goals: {peso(reserved)}</p><p>Available: {peso(Math.max(0, Number(a.balance) - reserved))}</p>{reserved > Number(a.balance) && <p className="text-destructive">Goals exceed this balance by {peso(reserved - Number(a.balance))}. Adjust your reservations.</p>}</>}<Button variant="outline" size="sm" onClick={() => setAdjust(a)}>Adjust balance</Button></div>} />;
+        return <Row key={a.id} title={a.name} amount={peso(a.balance)} amountTone="text-primary" onEdit={() => openAccountModal({ type: 'savings', account: a })} onOpen={() => onOpen(a.id)} openLabel={`Show transactions for ${a.name}`} sub={<div className="space-y-2"><p>{ownerLabel(a.owner, names)}</p>{reserved > 0 && <><p>Reserved for goals: {peso(reserved)}</p><p>Available: {peso(Math.max(0, Number(a.balance) - reserved))}</p>{reserved > Number(a.balance) && <p className="text-destructive">Goals exceed this balance by {peso(reserved - Number(a.balance))}. Adjust your reservations.</p>}</>}<Button variant="outline" size="sm" className="relative z-10" onClick={() => setAdjust(a)}>Adjust balance</Button></div>} />;
       };
       const groups = groupByOwner(accounts, names);
       if (!groups.length) return <Rows empty="No savings accounts yet. Add one to start tracking what you have." >{[]}</Rows>;

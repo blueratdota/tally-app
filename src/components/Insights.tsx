@@ -2,7 +2,7 @@ import { usePeople, useCategoryStyle, CategoryLabel } from '@/lib/household';
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { peso, localDate, isJoint } from '@/lib/format';
-import type { NetWorthPoint, Person, Transaction, View } from '@/lib/api';
+import type { NetWorthHistory, NetWorthPoint, Period, Person, Transaction, View } from '@/lib/api';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 
 const BLUE = '#0f766e', ORANGE = '#bd592a';
 const W = 640, H = 220, PAD = { l: 76, r: 12, t: 12, b: 26 };
-const PROJECT = 6; // months of trajectory shown past today
 
 const monthLabel = (m: string, withYear = false) =>
   new Date(m + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'short', ...(withYear && { year: 'numeric' }) });
@@ -24,12 +23,12 @@ const short = (n: number) => {
 };
 
 // Insights can be bucketed by day, week (Monday start), month or year. Keys sort as strings.
-export type Period = 'day' | 'week' | 'month' | 'year';
-const PERIODS: Record<Period, { label: string; count: number; now: string; unit: string; column: string }> = {
-  day: { label: 'Daily', count: 14, now: 'Today', unit: 'days', column: 'Day' },
-  week: { label: 'Weekly', count: 12, now: 'This week', unit: 'weeks', column: 'Week' },
-  month: { label: 'Monthly', count: 12, now: 'This month', unit: 'months', column: 'Month' },
-  year: { label: 'Yearly', count: 5, now: 'This year', unit: 'years', column: 'Year' },
+export type { Period };
+const PERIODS: Record<Period, { label: string; count: number; project: number; lookback: number; now: string; unit: string; column: string }> = {
+  day: { label: 'Daily', count: 14, project: 7, lookback: 7, now: 'Today', unit: 'days', column: 'Day' },
+  week: { label: 'Weekly', count: 12, project: 6, lookback: 6, now: 'This week', unit: 'weeks', column: 'Week' },
+  month: { label: 'Monthly', count: 12, project: 6, lookback: 6, now: 'This month', unit: 'months', column: 'Month' },
+  year: { label: 'Yearly', count: 5, project: 3, lookback: 3, now: 'This year', unit: 'years', column: 'Year' },
 };
 const iso = (d: Date) => d.toLocaleDateString('en-CA');
 const day = (s: string) => new Date(s + 'T00:00:00');
@@ -78,18 +77,21 @@ function Tooltip({ left, children }: { left: number; children: React.ReactNode }
   );
 }
 
-function NetWorthChart({ history }: { history: NetWorthPoint[] }) {
+function NetWorthChart({ history, period }: { history: NetWorthPoint[]; period: Period }) {
   const [hover, setHover] = useState<number | null>(null);
+  const { project, lookback, unit, column } = PERIODS[period];
   const last = history[history.length - 1];
-  const base = history[Math.max(0, history.length - 7)];
-  const span = history.length - 1 - history.indexOf(base);
-  // ponytail: straight-line trend from the average monthly change over the last 6 months.
-  const perMonth = span ? (last.netWorth - base.netWorth) / span : 0;
-  const future = Array.from({ length: PROJECT }, (_, i) => ({ month: addMonths(last.month, i + 1), netWorth: last.netWorth + perMonth * (i + 1) }));
+  const baseIdx = Math.max(0, history.length - 1 - lookback);
+  const span = history.length - 1 - baseIdx;
+  // ponytail: straight-line trend from the average per-period change over the lookback window.
+  const perStep = span ? (last.netWorth - history[baseIdx].netWorth) / span : 0;
+  const future = Array.from({ length: project }, (_, i) => ({ key: shift(last.key, period, i + 1), netWorth: last.netWorth + perStep * (i + 1) }));
+  const target = future[project - 1];
   const all = [...history, ...future];
   const { y, ticks } = yScale(all.map(p => p.netWorth));
   const x = (i: number) => PAD.l + (i / (all.length - 1)) * (W - PAD.l - PAD.r);
   const path = (pts: NetWorthPoint[], off: number) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(i + off)},${y(p.netWorth)}`).join('');
+  const labelStep = all.length <= 8 ? 1 : Math.ceil(all.length / 6);
   const h = hover === null ? null : all[hover];
   const trackPointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -102,15 +104,15 @@ function NetWorthChart({ history }: { history: NetWorthPoint[] }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
         <h3 className="font-display font-bold tracking-tight">Net worth trajectory</h3>
         <span className="text-sm text-muted-foreground">
-          {perMonth >= 0 ? '+' : ''}{peso(perMonth)}/month · at this pace <span className="font-semibold text-foreground">{peso(future[PROJECT - 1].netWorth)}</span> by {monthLabel(future[PROJECT - 1].month, true)}
+          {perStep >= 0 ? '+' : ''}{peso(perStep)}/{period} · at this pace <span className="font-semibold text-foreground">{peso(target.netWorth)}</span> by {labelOf(target.key, period, true)}
         </span>
       </div>
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img"
-          aria-label={`Net worth over the last ${history.length} months, projected ${PROJECT} months ahead`}
+          aria-label={`Net worth over the last ${history.length} ${unit}, projected ${project} ${unit} ahead`}
           onPointerLeave={() => setHover(null)}
           onPointerDown={trackPointer} onPointerMove={trackPointer}>
-          <Axes ticks={ticks} y={y} labels={all.map((p, i) => [i % 3 === 0 || i === all.length - 1 ? monthLabel(p.month) : '', x(i)] as [string, number]).filter(l => l[0])} />
+          <Axes ticks={ticks} y={y} labels={all.map((p, i) => [(all.length - 1 - i) % labelStep === 0 ? labelOf(p.key, period) : '', x(i)] as [string, number]).filter(l => l[0])} />
           <path d={path([last, ...future], history.length - 1)} fill="none" stroke={BLUE} strokeWidth={2} strokeDasharray="5 5" opacity={0.7} />
           <path d={path(history, 0)} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />
           <circle cx={x(history.length - 1)} cy={y(last.netWorth)} r={4} fill={BLUE} className="stroke-card" strokeWidth={2} />
@@ -121,12 +123,12 @@ function NetWorthChart({ history }: { history: NetWorthPoint[] }) {
         </svg>
         {h && hover !== null && (
           <Tooltip left={x(hover)}>
-            <div className="text-muted-foreground">{monthLabel(h.month, true)}{hover >= history.length && ' · projected'}</div>
+            <div className="text-muted-foreground">{labelOf(h.key, period, true)}{hover >= history.length && ' · projected'}</div>
             <div className="font-semibold">{peso(h.netWorth)}</div>
           </Tooltip>
         )}
       </div>
-      <p className="text-xs text-muted-foreground mt-1">Solid: month-end net worth. Dashed: projection. Loans use today's balance throughout.</p>
+      <p className="text-xs text-muted-foreground mt-1">Solid: {column.toLowerCase()}-end net worth. Dashed: projection. Loans use today's balance throughout.</p>
     </Card>
   );
 }
@@ -262,10 +264,11 @@ function CategoryTable({ transactions, sharedIds, current, period, view, onCateg
   );
 }
 
-export default function Insights({ transactions, sharedIds, history, view, onViewChange, onCategory, onMonth }: { transactions: Transaction[]; sharedIds: Set<string>; history: NetWorthPoint[]; view: View; onViewChange: (view: View) => void; onCategory: (c: string) => void; onMonth: (m: string) => void }) {
+export default function Insights({ transactions, sharedIds, history, view, onViewChange, onCategory, onMonth }: { transactions: Transaction[]; sharedIds: Set<string>; history: NetWorthHistory; view: View; onViewChange: (view: View) => void; onCategory: (c: string) => void; onMonth: (m: string) => void }) {
   const PEOPLE = usePeople();
   const [period, setPeriod] = useState<Period>('month');
   const { count, now } = PERIODS[period];
+  const series = history?.[period] || [];
   const current = keyOf(localDate(), period);
   const rows: PeriodRow[] = Array.from({ length: count }, (_, i) => ({ key: shift(current, period, i - count + 1), income: 0, spent: 0 }));
   const idx = Object.fromEntries(rows.map((r, i) => [r.key, i]));
@@ -310,9 +313,8 @@ export default function Insights({ transactions, sharedIds, history, view, onVie
           })}
         </div>
       </section>
-      {history.length > 1 && <div className="space-y-2">
-        <NetWorthChart key={view} history={history} />
-        {period !== 'month' && <p className="text-xs text-muted-foreground">Net worth is tracked at each month-end, so this chart stays monthly.</p>}
+      {series.length > 1 && <div className="space-y-2">
+        <NetWorthChart key={view + period} history={series} period={period} />
         {view !== 'all' && <p className="text-xs text-muted-foreground break-words">Only {PEOPLE[view]}'s own accounts are included. Joint accounts appear in Combined view.</p>}
       </div>}
       <section className="space-y-3">

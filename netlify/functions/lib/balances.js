@@ -201,10 +201,40 @@ function netWorthHistory(accounts, transactions, months = 12, today = householdT
   return out;
 }
 
+const SERIES_DEFAULTS = { day: 14, week: 12, month: 12, year: 5 };
+
+// Net worth at the end of each of the last `count` periods ('day' | 'week' | 'month' | 'year');
+// the current period ends on `today`, and week keys are Monday-start YYYY-MM-DD.
+function netWorthSeries(accounts, transactions, period = 'month', count = SERIES_DEFAULTS[period] ?? 12, today = householdToday()) {
+  const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+  const mondayOffset = (today.getDay() + 6) % 7;
+  const out = [];
+  for (let i = count - 1; i >= 0; i--) {
+    let key, end;
+    if (period === 'day') {
+      end = new Date(y, m, d - i);
+      key = isoDate(end);
+    } else if (period === 'week') {
+      const mon = new Date(y, m, d - mondayOffset - i * 7);
+      key = isoDate(mon);
+      end = i === 0 ? today : new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    } else if (period === 'year') {
+      key = String(y - i);
+      end = i === 0 ? today : new Date(y - i, 11, 31);
+    } else {
+      end = i === 0 ? today : new Date(y, m - i + 1, 0);
+      key = isoDate(end).slice(0, 7);
+    }
+    out.push({ key, netWorth: computeNetWorth(accounts, transactions, end).netWorth });
+  }
+  return out;
+}
+
 module.exports = {
   householdToday,
   monthlySpending,
   netWorthHistory,
+  netWorthSeries,
   round2,
   lastCutoffDate,
   computeSavingsBalance,

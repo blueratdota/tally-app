@@ -21,6 +21,7 @@ export interface Account {
   // credit cards (derived); loans reuse dueDate/daysUntilDue
   current?: number;
   outstanding?: number;
+  total?: number;
   future?: number;
   dueNextMonth?: number;
   dueDate?: string | null;
@@ -42,8 +43,10 @@ export interface Transaction {
   note?: string;
 }
 
+export type Period = 'day' | 'week' | 'month' | 'year';
 export interface NetWorth { savings: number; cardDebt: number; futureDebt: number; loanDebt: number; netWorth: number }
-export interface NetWorthPoint { month: string; netWorth: number }
+export interface NetWorthPoint { key: string; netWorth: number }
+export type NetWorthHistory = Record<Period, NetWorthPoint[]>;
 export interface HouseholdSettings { names: Record<Person, string>; categories: Record<string, { emoji: string; color: string }> }
 export interface PersonSpending { total: number; categories: Record<string, number> }
 export interface Spending { total: number; p1: PersonSpending; p2: PersonSpending; shared: PersonSpending } // shared = expenses from joint accounts
@@ -98,7 +101,7 @@ export const api = {
   previewImport: (rows: ImportRow[]) => call<{ preview: ImportPreview[] }>(fn('transactions'), { action: 'import_preview', rows }),
   importTransactions: (rows: ImportRow[]) => call<{ imported: number; skipped: number }>(fn('transactions'), { action: 'import', rows }),
   getAccounts: (month: string) =>
-    call<{ accounts: Account[]; netWorthByView: Record<View, NetWorth>; historyByView: Record<View, NetWorthPoint[]>; spending: Spending }>(fn('accounts') + `&month=${month}`),
+    call<{ accounts: Account[]; netWorthByView: Record<View, NetWorth>; historyByView: Record<View, NetWorthHistory>; spending: Spending }>(fn('accounts') + `&month=${month}`),
   getTransactions: () => call<{ transactions: Transaction[] }>(fn('transactions')),
   createTransaction: (payload: NewTransaction) => call(fn('transactions'), payload),
   updateTransaction: (previous: Transaction, payload: NewTransaction) => call(fn('transactions'), { ...payload, action: 'update', id: previous.id, previous }),

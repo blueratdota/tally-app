@@ -5,7 +5,8 @@ const {
   computeCreditCard,
   computeNetWorth,
   monthlySpending,
-  netWorthHistory
+  netWorthHistory,
+  netWorthSeries
 } = require('../netlify/functions/lib/balances');
 const { passcodeOk } = require('../netlify/functions/lib/passcode');
 
@@ -108,6 +109,38 @@ console.log('All balance checks passed.');
   const h = netWorthHistory(accts, txs, 3, new Date(2026, 2, 15));
   assert.deepStrictEqual(h, [
     { month: '2026-01', netWorth: 100 }, { month: '2026-02', netWorth: 100 }, { month: '2026-03', netWorth: 150 }
+  ]);
+}
+
+// --- net worth series across day, week, month, year ---
+{
+  const accts = [{ id: 's', type: 'savings' }];
+  // 2026-03-18 is a Wednesday; Monday of that week is 2026-03-16.
+  const today = new Date(2026, 2, 18);
+  const txs = [
+    { type: 'income', amount: 100, to_account_id: 's', date: '2025-12-31' },
+    { type: 'income', amount: 50, to_account_id: 's', date: '2026-03-14' },  // Sat of previous week
+    { type: 'income', amount: 25, to_account_id: 's', date: '2026-03-17' },  // Tue of current week
+    { type: 'income', amount: 999, to_account_id: 's', date: '2026-03-19' }  // future: excluded
+  ];
+  assert.deepStrictEqual(netWorthSeries(accts, txs, 'day', 3, today), [
+    { key: '2026-03-16', netWorth: 150 },
+    { key: '2026-03-17', netWorth: 175 },
+    { key: '2026-03-18', netWorth: 175 }
+  ]);
+  assert.deepStrictEqual(netWorthSeries(accts, txs, 'week', 3, today), [
+    { key: '2026-03-02', netWorth: 100 },
+    { key: '2026-03-09', netWorth: 150 },
+    { key: '2026-03-16', netWorth: 175 }
+  ]);
+  assert.deepStrictEqual(netWorthSeries(accts, txs, 'month', 3, today), [
+    { key: '2026-01', netWorth: 100 },
+    { key: '2026-02', netWorth: 100 },
+    { key: '2026-03', netWorth: 175 }
+  ]);
+  assert.deepStrictEqual(netWorthSeries(accts, txs, 'year', 2, today), [
+    { key: '2025', netWorth: 100 },
+    { key: '2026', netWorth: 175 }
   ]);
 }
 
