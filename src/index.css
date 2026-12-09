@@ -87,3 +87,40 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.household-workspace { max-width: 1440px; margin-inline: auto; }
+.workspace-logo { display: none; }
+.overview-top { display: grid; gap: 1.25rem; }
+.cash-flow-chart {
+  display: flex;
+  gap: .5rem;
+  height: 8rem;
+  background: repeating-linear-gradient(to top, transparent 0 30px, hsl(var(--border)) 30px 31px) top / 100% calc(100% - 1.25rem) no-repeat;
+}
+.cash-flow-column { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: .25rem; }
+.cash-flow-bars { display: flex; flex: 1; width: 100%; align-items: end; justify-content: center; gap: .25rem; }
+.cash-flow-bars span { width: 28%; max-width: 1.75rem; border-radius: .25rem .25rem 0 0; background: #409178; }
+.cash-flow-bars span + span { background: #899d63; }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .workspace-navigation { margin-bottom: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  body { background: #f5f7f8; }
+  .household-workspace { max-width: none; padding-inline: calc(13rem + 2rem) 2rem; }
+  .workspace-navigation {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: 13rem;
+    padding: 1.75rem 1rem;
+    overflow: auto;
+    border-right: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+  }
+  .workspace-logo { display: flex; align-items: center; gap: .75rem; margin: 0 .5rem 2rem; font-size: 1.75rem; font-weight: 800; letter-spacing: -.05em; }
+  .household-workspace > header > div:first-child { display: none; }
+  .household-workspace > header { justify-content: flex-end; }
+  .workspace-navigation .app-nav { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; }
+  .workspace-navigation .app-nav [role="tab"] { justify-content: flex-start; padding-inline: .75rem; }
+  .overview-top { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+}
